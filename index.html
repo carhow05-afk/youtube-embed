@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YouTube Embed Maker</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;line-height:1.5;color:#1c1c1c;background:#fafafa}
+  input[type=url],textarea{width:100%;box-sizing:border-box;padding:10px;font-size:1rem;border:1px solid #bbb;border-radius:6px}
+  textarea{font-family:ui-monospace,monospace;font-size:.85rem;min-height:150px}
+  button{padding:10px 18px;font-size:1rem;border:0;border-radius:6px;background:#c4001a;color:#fff;cursor:pointer}
+  iframe{width:100%;aspect-ratio:16/9;border:0;margin-top:16px}
+  label{display:inline-block;margin:10px 16px 10px 0}
+  #error{color:#c4001a}
+</style>
+</head>
+<body>
+<h1>YouTube Embed Maker</h1>
+<p>Paste a YouTube link to preview it and get the code for your website.</p>
+<input type="url" id="link" placeholder="https://www.youtube.com/watch?v=..." aria-label="YouTube link">
+<label>Start at (seconds) <input type="number" id="start" min="0" step="1" style="width:6em"></label>
+<label><input type="checkbox" id="auto"> Autoplay (muted)</label>
+<p id="error" role="alert"></p>
+<div id="result" hidden>
+  <div id="preview"></div>
+  <h2>Embed code</h2>
+  <textarea id="code" readonly></textarea>
+  <button id="copy">Copy code</button>
+</div>
+<script>
+function videoId(text){
+  let u;
+  try{ u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text); }catch(e){ return null; }
+  const host = u.hostname.replace(/^(www\.|m\.|music\.)/,'');
+  let id = null;
+  if(host === 'youtu.be') id = u.pathname.split('/')[1];
+  else if(host === 'youtube.com' || host === 'youtube-nocookie.com'){
+    const m = u.pathname.match(/^\/(embed|shorts|live)\/([^\/]+)/);
+    id = m ? m[2] : u.searchParams.get('v');
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
+}
+const $ = i => document.getElementById(i);
+let shown = '';
+function update(){
+  const text = $('link').value.trim();
+  const id = videoId(text);
+  $('error').textContent = text && !id ? "That doesn't look like a YouTube video link." : '';
+  $('result').hidden = !id;
+  if(!id){ $('preview').innerHTML = ''; shown = ''; return; }
+  const params = [];
+  const start = parseInt($('start').value, 10);
+  if(start > 0) params.push('start=' + start);
+  if($('auto').checked) params.push('autoplay=1', 'mute=1');
+  const src = 'https://www.youtube.com/embed/' + id + (params.length ? '?' + params.join('&') : '');
+  const code = '<iframe style="width:100%; aspect-ratio:16/9; border:0;"\n  src="' + src.replace(/&/g,'&amp;') + '"\n  title="YouTube video player"\n  allow="autoplay; encrypted-media; picture-in-picture; web-share"\n  referrerpolicy="strict-origin-when-cross-origin"\n  allowfullscreen></iframe>';
+  $('code').value = code;
+  if(src !== shown){ $('preview').innerHTML = code; shown = src; }
+  $('copy').textContent = 'Copy code';
+}
+['link','start','auto'].forEach(i => $(i).addEventListener('input', update));
+$('copy').addEventListener('click', async () => {
+  try{ await navigator.clipboard.writeText($('code').value); $('copy').textContent = 'Copied'; }
+  catch(e){ $('code').select(); $('copy').textContent = 'Press Ctrl+C to copy'; }
+});
+</script>
+</body>
+</html>
